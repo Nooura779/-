@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>بازل ويني الدبدوب</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: #fdf6ec;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      touch-action: none;
+    }
+    h1 { color: #8c5a2b; margin: 0 0 10px; font-size: 22px; }
+    .controls {
+      margin-bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+    button, .pick-btn {
+      background: #f4c430;
+      color: #5c3a14;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #d4a017;
+    }
+    .pick-btn { background: #ffe4a3; }
+    button:active, .pick-btn:active { transform: translateY(2px); box-shadow: none; }
+    #imgPick { display: none; }
+    #stage {
+      position: relative;
+      width: 92vw;
+      max-width: 780px;
+      height: 460px;
+      background: #fff;
+      border: 4px dashed #e6c9a8;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+    }
+    #board {
+      position: absolute;
+      width: 320px;
+      height: 320px;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      border: 3px solid #e6c9a8;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    #guide {
+      position: absolute;
+      inset: 0;
+      background-size: 100% 100%;
+      opacity: 0.22;
+      pointer-events: none;
+    }
+    .piece {
+      position: absolute;
+      border: 2px solid #fff;
+      border-radius: 8px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.18);
+      cursor: grab;
+      touch-action: none;
+    }
+    .piece.locked {
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      cursor: default;
+      pointer-events: none;
+      z-index: 1;
+    }
+    #win {
+      display: none;
+      margin-top: 12px;
+      font-size: 24px;
+      font-weight: bold;
+      color: #2e8b57;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🧩 بازل ويني الدبدوب</h1>
+  <div class="controls">
+    <label class="pick-btn" for="imgPick">📷 اختر صورة</label>
+    <input type="file" id="imgPick" accept="image/*" />
+    <button onclick="initGame(2)">4 قطع (سهل)</button>
+    <button onclick="initGame(3)">9 قطع (تحدي)</button>
+  </div>
+
+  <div id="stage">
+    <div id="board"><div id="guide"></div></div>
+  </div>
+  <div id="win">🎉 أحسنتِ يا بطلة! اكتمل البازل 🎉</div>
+
+  <script>
+    let currentImg = '';
+    let currentGrid = 2;
+    const BOARD_SIZE = 320;
+    const stage = document.getElementById('stage');
+    const board = document.getElementById('board');
+    const guide = document.getElementById('guide');
+    const winMsg = document.getElementById('win');
+    const imgPick = document.getElementById('imgPick');
+
+    let lockedCount = 0;
+    let totalPieces = 0;
+
+    imgPick.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (currentImg) URL.revokeObjectURL(currentImg);
+      currentImg = URL.createObjectURL(file);
+      guide.style.backgroundImage = `url('${currentImg}')`;
+      initGame(currentGrid);
+    });
+
+    function playBeep(freq, duration) {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = freq;
+      osc.type = 'sine';
+      osc.start();
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+      osc.stop(ctx.currentTime + duration);
+    }
+
+    function initGame(grid) {
+      currentGrid = grid;
+      document.querySelectorAll('.piece').forEach(p => p.remove());
+      winMsg.style.display = 'none';
+      lockedCount = 0;
+      totalPieces = grid * grid;
+
+      if (!currentImg) return;
+
+      const pieceSize = BOARD_SIZE / grid;
+      const stageRect = stage.getBoundingClientRect();
+      const boardRect = board.getBoundingClientRect();
+      const offsetX = boardRect.left - stageRect.left;
+      const offsetY = boardRect.top - stageRect.top;
+
+      for (let r = 0; r < grid; r++) {
+        for (let c = 0; c < grid; c++) {
+          const piece = document.createElement('div');
+          piece.className = 'piece';
+          piece.style.width = pieceSize + 'px';
+          piece.style.height = pieceSize + 'px';
+          piece.style.backgroundImage = `url('${currentImg}')`;
+          piece.style.backgroundSize = `${BOARD_SIZE}px ${BOARD_SIZE}px`;
+          piece.style.backgroundPosition = `-${c * pieceSize}px -${r * pieceSize}px`;
+
+          const targetX = offsetX + c * pieceSize;
+          const targetY = offsetY + r * pieceSize;
+          piece.dataset.tx = targetX;
+          piece.dataset.ty = targetY;
+
+          const side = Math.random() < 0.5 ? 12 : stageRect.width - pieceSize - 12;
+          const randY = 16 + Math.random() * Math.max(10, stageRect.height - pieceSize - 32);
+          piece.style.left = side + 'px';
+          piece.style.top = randY + 'px';
+          piece.style.zIndex = 10;
+
+          makeDraggable(piece);
+          stage.appendChild(piece);
+        }
+      }
+    }
+
+    function makeDraggable(el) {
+      let startX, startY, origX, origY;
+
+      el.addEventListener('pointerdown', (e) => {
+        if (el.classList.contains('locked')) return;
+        el.setPointerCapture(e.pointerId);
+        el.style.zIndex = 100;
+        startX = e.clientX;
+        startY = e.clientY;
+        origX = parseFloat(el.style.left);
+        origY = parseFloat(el.style.top);
+      });
+
+      el.addEventListener('pointermove', (e) => {
+        if (!el.hasPointerCapture(e.pointerId)) return;
+        el.style.left = origX + (e.clientX - startX) + 'px';
+        el.style.top = origY + (e.clientY - startY) + 'px';
+      });
+
+      el.addEventListener('pointerup', (e) => {
+        if (!el.hasPointerCapture(e.pointerId)) return;
+        el.releasePointerCapture(e.pointerId);
+
+        const curX = parseFloat(el.style.left);
+        const curY = parseFloat(el.style.top);
+        const tx = parseFloat(el.dataset.tx);
+        const ty = parseFloat(el.dataset.ty);
+
+        if (Math.hypot(curX - tx, curY - ty) < 42) {
+          el.style.left = tx + 'px';
+          el.style.top = ty + 'px';
+          el.classList.add('locked');
+          lockedCount++;
+          playBeep(660, 0.15);
+
+          if (lockedCount === totalPieces) {
+            setTimeout(() => playBeep(880, 0.35), 150);
+            winMsg.style.display = 'block';
+          }
+        } else {
+          el.style.zIndex = 10;
+        }
+      });
+    }
+  </script>
+</body>
+</html>
