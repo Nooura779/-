@@ -2,80 +2,88 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>بازل ويني الدبدوب</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Puzzle</title>
   <style>
-    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-    body {
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    html, body {
       margin: 0;
-      min-height: 100vh;
-      font-family: 'Segoe UI', Tahoma, sans-serif;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
       background: #fdf6ec;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 14px;
+      font-family: system-ui, sans-serif;
       touch-action: none;
     }
-    h1 { color: #8c5a2b; margin: 0 0 10px; font-size: 22px; }
-    .controls {
-      margin-bottom: 12px;
+
+    /* شريط الأدوات العلوي البسيط */
+    .top-bar {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      justify-content: center;
+      gap: 10px;
+      z-index: 500;
+      background: rgba(255, 255, 255, 0.85);
+      padding: 6px 14px;
+      border-radius: 999px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
     }
     button, .pick-btn {
       background: #f4c430;
       color: #5c3a14;
       border: none;
-      padding: 10px 16px;
-      border-radius: 12px;
-      font-size: 15px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 16px;
       font-weight: bold;
       cursor: pointer;
-      box-shadow: 0 3px 0 #d4a017;
     }
     .pick-btn { background: #ffe4a3; }
-    button:active, .pick-btn:active { transform: translateY(2px); box-shadow: none; }
     #imgPick { display: none; }
+
+    /* مساحة اللعب الكاملة */
     #stage {
       position: relative;
-      width: 92vw;
-      max-width: 780px;
-      height: 460px;
-      background: #fff;
-      border: 4px dashed #e6c9a8;
-      border-radius: 20px;
-      overflow: hidden;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+      width: 100vw;
+      height: 100vh;
     }
+
+    /* لوحة ظل الصورة (في اليمين/الوسط الكبير) */
     #board {
       position: absolute;
-      width: 320px;
-      height: 320px;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      border: 3px solid #e6c9a8;
-      border-radius: 12px;
+      border: 4px dashed #d9b99b;
+      border-radius: 16px;
+      background: #fffaf3;
       overflow: hidden;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.06);
     }
     #guide {
       position: absolute;
       inset: 0;
       background-size: 100% 100%;
-      opacity: 0.22;
+      opacity: 0.25;
       pointer-events: none;
     }
+
+    /* منطقة تجميع القطع على الجنب (اليسار) */
+    #tray {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.65);
+      border: 3px solid #e6c9a8;
+      border-radius: 16px;
+    }
+
     .piece {
       position: absolute;
       border: 2px solid #fff;
-      border-radius: 8px;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.18);
+      border-radius: 10px;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.2);
       cursor: grab;
       touch-action: none;
+      z-index: 20;
     }
     .piece.locked {
       border: none;
@@ -83,44 +91,65 @@
       box-shadow: none;
       cursor: default;
       pointer-events: none;
-      z-index: 1;
+      z-index: 2;
     }
-    #win {
+
+    /* يد التصفيق بدون أي عبارات */
+    #clapOverlay {
+      position: fixed;
+      inset: 0;
       display: none;
-      margin-top: 12px;
-      font-size: 24px;
-      font-weight: bold;
-      color: #2e8b57;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.35);
+      z-index: 900;
+      pointer-events: none;
+    }
+    #clapOverlay.show {
+      display: flex;
+    }
+    .clap-hand {
+      font-size: 170px;
+      filter: drop-shadow(0 10px 20px rgba(0,0,0,0.2));
+      animation: clapAnim 0.45s ease-in-out infinite alternate;
+    }
+    @keyframes clapAnim {
+      0% { transform: scale(0.85) rotate(-12deg); }
+      100% { transform: scale(1.2) rotate(12deg); }
     }
   </style>
 </head>
 <body>
 
-  <h1>🧩 بازل ويني الدبدوب</h1>
-  <div class="controls">
-    <label class="pick-btn" for="imgPick">📷 اختر صورة</label>
+  <div class="top-bar">
+    <label class="pick-btn" for="imgPick">📷</label>
     <input type="file" id="imgPick" accept="image/*" />
-    <button onclick="initGame(2)">4 قطع (سهل)</button>
-    <button onclick="initGame(3)">9 قطع (تحدي)</button>
+    <button onclick="initGame(2)">4</button>
+    <button onclick="initGame(3)">9</button>
   </div>
 
   <div id="stage">
+    <div id="tray"></div>
     <div id="board"><div id="guide"></div></div>
   </div>
-  <div id="win">🎉 أحسنتِ يا بطلة! اكتمل البازل 🎉</div>
+
+  <div id="clapOverlay">
+    <div class="clap-hand">👏</div>
+  </div>
 
   <script>
     let currentImg = '';
     let currentGrid = 2;
-    const BOARD_SIZE = 320;
-    const stage = document.getElementById('stage');
-    const board = document.getElementById('board');
-    const guide = document.getElementById('guide');
-    const winMsg = document.getElementById('win');
-    const imgPick = document.getElementById('imgPick');
-
     let lockedCount = 0;
     let totalPieces = 0;
+    let boardSize = 480;
+
+    const stage = document.getElementById('stage');
+    const board = document.getElementById('board');
+    const tray = document.getElementById('tray');
+    const guide = document.getElementById('guide');
+    const clapOverlay = document.getElementById('clapOverlay');
+    const imgPick = document.getElementById('imgPick');
 
     imgPick.addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];
@@ -131,105 +160,93 @@
       initGame(currentGrid);
     });
 
-    function playBeep(freq, duration) {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.frequency.value = freq;
-      osc.type = 'sine';
-      osc.start();
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
-      osc.stop(ctx.currentTime + duration);
+    function playSound(type) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+
+      if (type === 'snap') {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = 660;
+        osc.type = 'sine';
+        osc.start();
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.14);
+        osc.stop(ctx.currentTime + 0.14);
+      } else if (type === 'clap') {
+        // صوت تصفيق متكرر
+        for (let i = 0; i < 6; i++) {
+          const t = ctx.currentTime + i * 0.22;
+          const bufferSize = ctx.sampleRate * 0.08;
+          const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let j = 0; j < bufferSize; j++) {
+            data[j] = (Math.random() * 2 - 1) * Math.exp(-j / (ctx.sampleRate * 0.02));
+          }
+          const noise = ctx.createBufferSource();
+          noise.buffer = buffer;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 1200;
+          noise.connect(filter);
+          filter.connect(ctx.destination);
+          noise.start(t);
+        }
+      }
+    }
+
+    function layoutStage() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const topSafe = 68;
+      const availH = vh - topSafe - 24;
+      const availW = vw - 36;
+
+      // حساب أكبر حجم مناسب للوحة مع ترك مساحة جانبية للقطع
+      boardSize = Math.floor(Math.min(availH, availW * 0.62));
+      const trayW = Math.floor(availW - boardSize - 20);
+
+      board.style.width = boardSize + 'px';
+      board.style.height = boardSize + 'px';
+      board.style.top = (topSafe + (availH - boardSize) / 2) + 'px';
+      board.style.right = '18px';
+      board.style.left = 'auto';
+
+      tray.style.width = Math.max(120, trayW) + 'px';
+      tray.style.height = boardSize + 'px';
+      tray.style.top = (topSafe + (availH - boardSize) / 2) + 'px';
+      tray.style.left = '18px';
     }
 
     function initGame(grid) {
       currentGrid = grid;
       document.querySelectorAll('.piece').forEach(p => p.remove());
-      winMsg.style.display = 'none';
+      clapOverlay.classList.remove('show');
       lockedCount = 0;
       totalPieces = grid * grid;
 
+      layoutStage();
       if (!currentImg) return;
 
-      const pieceSize = BOARD_SIZE / grid;
-      const stageRect = stage.getBoundingClientRect();
+      const pieceSize = boardSize / grid;
       const boardRect = board.getBoundingClientRect();
-      const offsetX = boardRect.left - stageRect.left;
-      const offsetY = boardRect.top - stageRect.top;
+      const trayRect = tray.getBoundingClientRect();
 
-      for (let r = 0; r < grid; r++) {
-        for (let c = 0; c < grid; c++) {
-          const piece = document.createElement('div');
-          piece.className = 'piece';
-          piece.style.width = pieceSize + 'px';
-          piece.style.height = pieceSize + 'px';
-          piece.style.backgroundImage = `url('${currentImg}')`;
-          piece.style.backgroundSize = `${BOARD_SIZE}px ${BOARD_SIZE}px`;
-          piece.style.backgroundPosition = `-${c * pieceSize}px -${r * pieceSize}px`;
-
-          const targetX = offsetX + c * pieceSize;
-          const targetY = offsetY + r * pieceSize;
-          piece.dataset.tx = targetX;
-          piece.dataset.ty = targetY;
-
-          const side = Math.random() < 0.5 ? 12 : stageRect.width - pieceSize - 12;
-          const randY = 16 + Math.random() * Math.max(10, stageRect.height - pieceSize - 32);
-          piece.style.left = side + 'px';
-          piece.style.top = randY + 'px';
-          piece.style.zIndex = 10;
-
-          makeDraggable(piece);
-          stage.appendChild(piece);
-        }
+      // ترتيب القطع بشكل عشوائي داخل الصندوق الجانبي
+      const positions = [];
+      for (let i = 0; i < totalPieces; i++) {
+        positions.push(i);
       }
-    }
+      positions.sort(() => Math.random() - 0.5);
 
-    function makeDraggable(el) {
-      let startX, startY, origX, origY;
+      const cols = grid === 2 ? 1 : 2;
+      const rows = Math.ceil(totalPieces / cols);
+      const cellW = trayRect.width / cols;
+      const cellH = trayRect.height / rows;
+      const displayScale = Math.min(0.9, (cellW - 10) / pieceSize, (cellH - 10) / pieceSize);
+      const trayPieceSize = pieceSize * displayScale;
 
-      el.addEventListener('pointerdown', (e) => {
-        if (el.classList.contains('locked')) return;
-        el.setPointerCapture(e.pointerId);
-        el.style.zIndex = 100;
-        startX = e.clientX;
-        startY = e.clientY;
-        origX = parseFloat(el.style.left);
-        origY = parseFloat(el.style.top);
-      });
-
-      el.addEventListener('pointermove', (e) => {
-        if (!el.hasPointerCapture(e.pointerId)) return;
-        el.style.left = origX + (e.clientX - startX) + 'px';
-        el.style.top = origY + (e.clientY - startY) + 'px';
-      });
-
-      el.addEventListener('pointerup', (e) => {
-        if (!el.hasPointerCapture(e.pointerId)) return;
-        el.releasePointerCapture(e.pointerId);
-
-        const curX = parseFloat(el.style.left);
-        const curY = parseFloat(el.style.top);
-        const tx = parseFloat(el.dataset.tx);
-        const ty = parseFloat(el.dataset.ty);
-
-        if (Math.hypot(curX - tx, curY - ty) < 42) {
-          el.style.left = tx + 'px';
-          el.style.top = ty + 'px';
-          el.classList.add('locked');
-          lockedCount++;
-          playBeep(660, 0.15);
-
-          if (lockedCount === totalPieces) {
-            setTimeout(() => playBeep(880, 0.35), 150);
-            winMsg.style.display = 'block';
-          }
-        } else {
-          el.style.zIndex = 10;
-        }
-      });
-    }
-  </script>
-</body>
-</html>
+      let idx = 0;
+      for (
